@@ -1,0 +1,10 @@
+venv/
+chroma_db/
+chroma_db_off/
+requests/
+requests_off/
+__pycache__/
+functions.txt
+*_results.txt
+d3_*.txt
+.env
