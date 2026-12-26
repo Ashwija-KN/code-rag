@@ -4,3 +4,5 @@ rank-bm25
 ollama
 streamlit
 numpy
+pypdf
+python-docx

@@ -5,6 +5,7 @@ import ollama
 
 from generate import build_prompt, MODEL
 from hybrid import get_keyword_index, hybrid_search, keyword_search
+from readers import read_upload
 from retriever import retrieve
 from spellcheck import suggest
 from userindex import DocIndex
@@ -25,9 +26,11 @@ METHODS = {"Hybrid (3:1)": "hybrid", "Vector only": "vector", "Keyword only": "k
 
 index = None
 if source == "My own files":
-    st.caption("Upload .py, .md or .txt files in the sidebar, then ask about them. Nothing is saved.")
+    st.caption("Upload .py, .md, .txt, .pdf or .docx files in the sidebar, then ask about them. Nothing is saved.")
     files = st.sidebar.file_uploader(
-        "Upload your files", accept_multiple_files=True, type=["py", "md", "txt"]
+        "Upload your files",
+        accept_multiple_files=True,
+        type=["py", "md", "txt", "pdf", "docx"],
     )
     if not files:
         st.info("Upload at least one file in the sidebar to begin.")
@@ -36,11 +39,13 @@ if source == "My own files":
     signature = tuple((f.name, f.size) for f in files)
     if st.session_state.get("signature") != signature:
         with st.spinner("Reading and indexing your files..."):
-            data = [(f.name, f.getvalue().decode("utf-8", errors="ignore")) for f in files]
             try:
+                data = []
+                for f in files:
+                    data.extend(read_upload(f.name, f.getvalue()))
                 st.session_state["index"] = DocIndex(data)
-            except ValueError as e:
-                st.error(str(e))
+            except Exception as e:
+                st.error(f"Could not read the uploaded files: {e}")
                 st.stop()
             st.session_state["signature"] = signature
     index = st.session_state["index"]
@@ -88,6 +93,9 @@ if question:
                 st.subheader("Answer")
                 st.write(answer_text)
 
+                if "could not find" in answer_text.lower():
+                    st.caption("The sources below are only the closest matches. They probably don't answer this question.")
+
                 issues = check_answer(answer_text, chunks)
                 if issues:
                     st.warning("Some sentences could not be matched to the sources:")
@@ -105,5 +113,6 @@ if question:
     st.subheader("Sources")
     for i, c in enumerate(chunks, start=1):
         path = c["path"].replace("\\", "/")
-        with st.expander(f"[{i}] {c['name']}  -  {path}:{c['start_line']}-{c['end_line']}"):
+        label = f"[{i}] {c['name']}  -  {path}:{c['start_line']}-{c['end_line']}"
+        with st.expander(label.replace("_", "\\_")):
             st.code(c["text"], language="python" if path.endswith(".py") else None)
